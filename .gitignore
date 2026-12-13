@@ -3,5 +3,7 @@ fund/
 __pycache__/
 results_synthetic/
 results/cache/
+results/cache2/
 logs/
 .venv/
+.DS_Store

@@ -9,6 +9,7 @@ series are therefore lagged at least 48 hours (day D-2 is the last complete day 
 """
 from __future__ import annotations
 
+import io
 import zipfile
 from pathlib import Path
 
@@ -22,9 +23,9 @@ def _excel_sources(folder: Path, stem: str):
             with zipfile.ZipFile(f) as z:
                 for name in z.namelist():
                     if stem.lower() in name.lower() and name.lower().endswith((".xlsx", ".xls")):
-                        yield name, z.read(name)
+                        yield name, io.BytesIO(z.read(name))
         elif stem.lower() in f.name.lower() and f.suffix.lower() in (".xlsx", ".xls"):
-            yield f.name, f.read_bytes()
+            yield f.name, io.BytesIO(f.read_bytes())
 
 
 def load_system_load(folder: str | Path) -> pd.Series:
