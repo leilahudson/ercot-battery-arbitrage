@@ -5,3 +5,5 @@ scikit-learn>=1.1
 matplotlib
 openpyxl
 xlrd
+duckdb>=1.1
+pytest

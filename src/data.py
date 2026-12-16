@@ -57,7 +57,14 @@ def _hour_ending_to_start(date: pd.Series, hour_ending: pd.Series) -> pd.Series:
 
 
 def load_dam(path: str | Path, settlement_point: str = "HB_HOUSTON") -> pd.Series:
-    """Hourly day-ahead settlement point prices ($/MWh), indexed by interval start (local clock time)."""
+    """Hourly day-ahead settlement point prices ($/MWh), indexed by interval start (local clock time).
+
+    `path` can be the raw archives or a DuckDB file built by run_sql.py.
+    """
+    if Path(path).suffix == ".duckdb":
+        from .db import read_prices
+
+        return _regularize(read_prices(path, settlement_point), "dam_price")
     raw = _read_workbooks(Path(path))
     sp = _find_col(raw, "Settlement Point", "SettlementPoint", "Settlement Point Name")
     raw = raw[raw[sp] == settlement_point].copy()

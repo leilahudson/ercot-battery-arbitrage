@@ -7,3 +7,6 @@ results/cache2/
 logs/
 .venv/
 .DS_Store
+*.duckdb
+*.duckdb.wal
+.pytest_cache/

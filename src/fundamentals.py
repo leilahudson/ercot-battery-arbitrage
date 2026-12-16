@@ -43,7 +43,7 @@ def load_system_load(folder: str | Path) -> pd.Series:
 
 
 def load_fuel_mix(folder: str | Path, years: range) -> pd.DataFrame:
-    """Hourly average MW of wind and solar (sum of four 15-minute MWh values)."""
+    """Hourly average MW of wind and solar."""
     out = []
     for name, data in _excel_sources(Path(folder), "IntGenbyFuel"):
         if not any(str(y) in name for y in years):
@@ -58,13 +58,21 @@ def load_fuel_mix(folder: str | Path, years: range) -> pd.DataFrame:
             hh = long["end"].str.extract(r"(\d+):(\d+)").astype(int)
             end = pd.to_datetime(long["Date"]) + pd.to_timedelta(hh[0] * 60 + hh[1], unit="min")
             long["hour"] = (end - pd.Timedelta("15min")).dt.floor("h")
-            out.append(long.groupby(["hour", "Fuel"])["mwh"].sum())
-    s = pd.concat(out)
-    wide = s.groupby(level=[0, 1]).mean().unstack("Fuel")
+            out.append(long[["hour", "Fuel", "mwh"]].dropna(subset=["mwh"]))
+    # Average MW = mean of the 15-minute MWh values x 4, pooled across sheets. Summing within each
+    # monthly sheet first (the old approach) halved the last hour of each month, whose intervals are
+    # split across two sheets, and doubled the repeated hour on DST fall-back day.
+    s = 4 * pd.concat(out).groupby(["hour", "Fuel"])["mwh"].mean()
+    wide = s.unstack("Fuel")
     return wide.rename(columns={"Wind": "wind_mw", "Solar": "solar_mw"}).sort_index()
 
 
 def fundamentals(folder: str | Path, years: range = range(2023, 2027)) -> pd.DataFrame:
+    """Hourly load, wind, solar and net load, from the raw archives or a DuckDB file."""
+    if Path(folder).suffix == ".duckdb":
+        from .db import read_fundamentals
+
+        return read_fundamentals(folder)
     load = load_system_load(folder)
     mix = load_fuel_mix(folder, years)
     df = pd.concat([load, mix], axis=1)

@@ -61,6 +61,31 @@ s_0 = s_24 = 100 MWh, with eta_c = eta_d = 0.93 and k = $5/MWh. HiGHS via scipy,
 - `src/calibration.py` quantile recalibration on trailing PITs (Kuleshov et al., 2018).
 - `src/fundamentals.py` ERCOT load, wind and solar, lagged 48 hours.
 
+## SQL data layer
+
+The raw ERCOT archives are loaded into a DuckDB database (`ercot.duckdb`) with a fixed schema
+(`sql/schema.sql`): hourly DAM prices for all hubs and load zones, system load, generation by
+fuel, and the backtest's daily revenue by strategy. The backtests can read prices and
+fundamentals straight from it (`--data ercot.duckdb`).
+
+Analysis queries live in `sql/queries/` and write their output to `results/sql/`.
+
+| Query | What it shows |
+|---|---|
+| `01_daily_spread_by_hub` | Monthly average daily max-min spread at each hub |
+| `02_top_price_hours_per_month` | Top three Houston price hours per month with load, wind and solar (`ROW_NUMBER`) |
+| `03_price_by_net_load_decile` | Price by net-load decile (`NTILE`). The top decile averages $144/MWh vs. $13 in the bottom |
+| `04_negative_price_hours` | Negative West hub prices by year and hour, rising from 183 hours in 2023 to 663 in 2026 |
+| `05_hub_basis` | Monthly basis of West, North and South against Houston (`PIVOT`) |
+| `06_rolling_daily_spread` | 7- and 30-day rolling spreads (window frames) |
+| `07_spread_heuristic_vs_lp` | A top-2/bottom-2 hour rule of thumb overstates perfect-foresight LP revenue by about 22% |
+| `08_strategy_capture_by_month` | Monthly capture rate per strategy, ranked (`RANK`) |
+| `09_losing_days` | Losing days and worst loss per strategy |
+
+Building the database also turned up a bug in the original fuel-mix loader. It halved the last
+hour of each month and doubled the repeated DST hour (51 of about 34,000 hours). Both loaders now
+agree exactly, and `tests/` checks that the database prices match the raw archives.
+
 ## Limitations
 
 Price taker; fixed self-schedule rather than bid curves; day-ahead energy only (no ancillary
@@ -77,6 +102,10 @@ python run.py --data data --test-start 2025-01-01                       # baseli
 python run_advanced.py --data data --fund fund --test-start 2025-01-01  # first round
 python run_improvements.py --data data --test-start 2025-01-01          # second round
 python analysis/bootstrap.py results/improved_daily_revenue.csv         # confidence intervals
+
+python run_sql.py --build    # build ercot.duckdb and run the SQL analyses
+python run_sql.py            # rerun the queries only
+pytest -q                    # tests
 ```
 
 Data: ERCOT MIS Historical DAM Load Zone and Hub Prices (NP4-180-ER) in `data/`; ERCOT
